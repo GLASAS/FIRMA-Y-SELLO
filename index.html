@@ -39,7 +39,6 @@
         .btn-action { background-color: #007bff; }
         .btn-crop { background-color: #fd7e14; }
         
-        /* Botón de Compartir Protagonista */
         .btn-share { background-color: #6f42c1; display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 18px; padding: 16px; box-shadow: 0 4px 6px rgba(111, 66, 193, 0.3); margin-bottom: 20px;}
         .btn-share:active { transform: translateY(2px); box-shadow: 0 2px 3px rgba(111, 66, 193, 0.3); }
 
@@ -129,7 +128,7 @@
             </div>
             
             <div id="ajustesSello" class="filtros-box" style="display:none;">
-                <label class="control-label" style="margin-top:0;">Desliza para dejar solo la tinta negra:</label>
+                <label class="control-label" style="margin-top:0;">Desliza para dejar solo el sello:</label>
                 <input type="range" id="toleranciaSello" min="0" max="255" value="150" oninput="procesarSello()">
                 <img id="stampPreview" class="preview" alt="Sello procesado">
             </div>
@@ -144,6 +143,18 @@
                 <div class="flex-row">
                     <span style="font-size: 14px; font-weight:bold; color: #333;">Fondo Blanco (Recomendado)</span>
                     <input type="checkbox" id="usarFondoBlanco" checked style="width: 20px; height: 20px;" onchange="actualizarDibujo()">
+                </div>
+
+                <!-- NUEVOS CONTROLES DE COLOR Y TRANSPARENCIA -->
+                <div class="filtros-box">
+                    <label class="control-label" style="margin-top:0;">🎨 Estilo de Tinta:</label>
+                    <select id="modoColor" onchange="actualizarDibujo()">
+                        <option value="original">Color Original (Conserva azul/negro de foto)</option>
+                        <option value="bn">Blanco y Negro (Tinta negra pura)</option>
+                    </select>
+
+                    <label class="control-label">💧 Transparencia (Opacidad):</label>
+                    <input type="range" id="rangoOpacidad" min="0.1" max="1.0" step="0.05" value="1.0" oninput="actualizarDibujo()">
                 </div>
 
                 <div id="controlesPosicion">
@@ -170,15 +181,11 @@
 
             <img id="combinedImage" alt="Resultado Final">
             
-            <!-- ENLACE OCULTO PARA EL AUTOGUARDADO -->
             <a id="downloadLink" style="display:none;"></a>
             
-            <!-- PANEL DE ACCIONES LIMPIO -->
             <div id="panelAcciones" class="panel-acciones">
                 <p class="nota-exito">✅ ¡Imagen guardada en tu galería!</p>
-                
                 <button class="btn-share" onclick="compartirDirectamente()">📤 Compartir (Auto-adjuntar)</button>
-
                 <button class="btn-secondary" onclick="softResetApp()">🔄 Terminar y Crear Nuevo</button>
             </div>
             
@@ -193,10 +200,7 @@
     </div>
 
     <script>
-        // --- VARIABLE GLOBAL PARA COMPARTIR ---
         let urlFinalGenerada = "";
-
-        // --- ESTADO Y NAVEGACIÓN (WIZARD) ---
         let pasoActual = 1;
 
         function navegar(direccion) {
@@ -226,10 +230,7 @@
             if (nuevoPaso >= 1 && nuevoPaso <= 4) {
                 pasoActual = nuevoPaso;
                 actualizarVistaPaso();
-                
-                if (pasoActual === 4) {
-                    prepararEdicion();
-                }
+                if (pasoActual === 4) prepararEdicion();
             }
         }
 
@@ -238,8 +239,8 @@
                 document.getElementById(`paso-${i}`).classList.remove('active');
                 const dot = document.getElementById(`dot-${i}`);
                 dot.classList.remove('active');
-                if (i < pasoActual) { dot.classList.add('completed'); } 
-                else { dot.classList.remove('completed'); }
+                if (i < pasoActual) dot.classList.add('completed');
+                else dot.classList.remove('completed');
             }
 
             document.getElementById(`paso-${pasoActual}`).classList.add('active');
@@ -261,7 +262,6 @@
             return cv.toDataURL() === temp.toDataURL();
         }
 
-        // --- PESTAÑAS DE FIRMA ---
         let modoFirmaActual = 'dibujar';
         function setModoFirma(modo) {
             modoFirmaActual = modo;
@@ -282,7 +282,6 @@
             clearSignature();
         }
 
-        // --- CANVA DE FIRMA MANUAL ---
         const canvas = document.getElementById('signaturePad');
         const ctx = canvas.getContext('2d');
         let isDrawing = false;
@@ -311,7 +310,6 @@
 
         function clearSignature() { ctx.clearRect(0, 0, canvas.width, canvas.height); }
 
-        // --- SUBIR FOTO DE FIRMA ---
         let imgFirmaSubida = new Image();
         document.getElementById('firmaInput').addEventListener('change', function(e) {
             const file = e.target.files[0];
@@ -345,7 +343,7 @@
                 if (d[i+3] < 50) continue; 
                 const lum = 0.3*d[i] + 0.59*d[i+1] + 0.11*d[i+2];
                 if (lum > u) d[i+3] = 0; 
-                else { d[i]=d[i+1]=d[i+2]=0; d[i+3]=255; }
+                else { d[i+3]=255; }
             }
             tCtx.putImageData(imgData, 0, 0);
             
@@ -359,7 +357,6 @@
             ctx.drawImage(tempCanvas, x, y, newW, newH);
         }
 
-        // --- SUBIR SELLO ---
         let modoSelloActual = 'camera';
         function setModoSello(modo) {
             modoSelloActual = modo;
@@ -425,15 +422,44 @@
                 if (d[i+3] < 50) continue; 
                 const lum = 0.3*d[i] + 0.59*d[i+1] + 0.11*d[i+2];
                 if (lum > u) d[i+3] = 0; 
-                else { d[i]=d[i+1]=d[i+2]=0; d[i+3]=255; }
+                else { d[i+3]=255; }
             }
             ctxOculto.putImageData(imgData, 0, 0);
             stampPreview.src = canvasOculto.toDataURL('image/png');
             stampPreview.style.display = 'block';
         }
 
-        // --- PASO 4: EDICIÓN Y RECORTE ---
         let cropper = null;
+
+        function aplicarFiltroColorYOpacidad(sourceCanvas, modoColor, opacidad) {
+            const temp = document.createElement('canvas');
+            temp.width = sourceCanvas.width;
+            temp.height = sourceCanvas.height;
+            const tCtx = temp.getContext('2d', { willReadFrequently: true });
+            
+            tCtx.drawImage(sourceCanvas, 0, 0);
+            
+            if (modoColor === 'bn' || opacidad < 1.0) {
+                const imgData = tCtx.getImageData(0, 0, temp.width, temp.height);
+                const d = imgData.data;
+                
+                for (let i = 0; i < d.length; i += 4) {
+                    if (d[i + 3] === 0) continue;
+                    
+                    if (modoColor === 'bn') {
+                        // Convierte todo a negro puro manteniendo las orillas suaves
+                        d[i] = 0;     // R
+                        d[i + 1] = 0; // G
+                        d[i + 2] = 0; // B
+                    }
+                    
+                    // Aplica transparencia general
+                    d[i + 3] = d[i + 3] * opacidad;
+                }
+                tCtx.putImageData(imgData, 0, 0);
+            }
+            return temp;
+        }
 
         function dibujarCombinacion(targetCanvas) {
             const op = document.getElementById('opcionDocumento').value;
@@ -443,6 +469,8 @@
             const porcentajeX = parseFloat(document.getElementById('posX').value) / 100;
             const porcentajeY = parseFloat(document.getElementById('posY').value) / 100;
             const blanco = document.getElementById('usarFondoBlanco').checked;
+            const modoColor = document.getElementById('modoColor').value;
+            const opacidad = parseFloat(document.getElementById('rangoOpacidad').value);
 
             if (op === 'firma') {
                 targetCanvas.width = canvas.width * esc;
@@ -459,10 +487,13 @@
                 tCtx.fillRect(0, 0, targetCanvas.width, targetCanvas.height);
             }
 
+            // Procesar sello con color/opacidad si existe
             if (op !== 'firma' && stampPreview.src) {
-                tCtx.drawImage(stampPreview, 0, 0, targetCanvas.width, targetCanvas.height);
+                const selloProcesado = aplicarFiltroColorYOpacidad(canvasOculto, modoColor, opacidad);
+                tCtx.drawImage(selloProcesado, 0, 0, targetCanvas.width, targetCanvas.height);
             }
 
+            // Procesar firma con color/opacidad si existe
             if (op !== 'sello') {
                 let escalaBaseInteligente = 1;
                 const dpr = window.devicePixelRatio || 1;
@@ -483,7 +514,15 @@
                 const fx = (op === 'firma') ? 0 : (targetCanvas.width - cw) / 2 + (porcentajeX * maxDesplazamientoX);
                 const fy = (op === 'firma') ? 0 : (targetCanvas.height - ch) / 2 + (porcentajeY * maxDesplazamientoY);
                 
-                tCtx.drawImage(canvas, fx, fy, cw, ch);
+                // Generar canvas temporal de la firma para aplicarle los filtros de color y opacidad
+                const firmaTemp = document.createElement('canvas');
+                firmaTemp.width = canvas.width;
+                firmaTemp.height = canvas.height;
+                const fCtx = firmaTemp.getContext('2d');
+                fCtx.drawImage(canvas, 0, 0);
+
+                const firmaProcesada = aplicarFiltroColorYOpacidad(firmaTemp, modoColor, opacidad);
+                tCtx.drawImage(firmaProcesada, fx, fy, cw, ch);
             }
         }
 
@@ -501,6 +540,8 @@
             document.getElementById('escalaFirma').value = 1.0;
             document.getElementById('posX').value = 0;
             document.getElementById('posY').value = 0;
+            document.getElementById('modoColor').value = 'original';
+            document.getElementById('rangoOpacidad').value = '1.0';
         }
 
         function prepararEdicion() {
@@ -564,26 +605,22 @@
             document.getElementById('combinedImage').src = urlFinalGenerada;
             document.getElementById('combinedImage').style.display = 'block';
             
-            // --- AUTO-GUARDADO MÁGICO AQUÍ ---
             const dl = document.getElementById('downloadLink');
             dl.href = urlFinalGenerada;
             dl.download = "GL_Ambulancias_FirmaSello.png";
-            dl.click(); // Esto hace que se descargue sola inmediatamente
+            dl.click();
             
             document.getElementById('contenedorCropper').style.display = 'none';
             document.getElementById('btnFinalizarTodo').style.display = 'none';
             document.getElementById('tituloPaso4').innerText = "¡Documento Listo!";
-            
             document.getElementById('panelAcciones').style.display = 'block';
             
             cropper.destroy();
             cropper = null;
         }
 
-        // --- COMPARTIR NATIVO (Web Share API) ---
         async function compartirDirectamente() {
             if (!urlFinalGenerada) return;
-            
             try {
                 const res = await fetch(urlFinalGenerada);
                 const blob = await res.blob();
@@ -596,7 +633,7 @@
                         files: [file]
                     });
                 } else {
-                    alert("Tu navegador no soporta auto-adjuntar. Sin embargo, la imagen ya se guardó automáticamente en tu galería para que la envíes manualmente.");
+                    alert("Tu navegador no soporta auto-adjuntar. Sin embargo, la imagen ya se guardó automáticamente en tu galería.");
                 }
             } catch (err) {
                 console.error("Error al compartir:", err);
@@ -625,7 +662,6 @@
 
         setModoSello('camera');
         initCanvas();
-
     </script>
 </body>
 </html>
