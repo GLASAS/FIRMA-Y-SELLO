@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Generador de Firma y Sello - Versión Final Limpia</title>
+    <title>Generador de Firma y Sello - Versión V1</title>
     
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
@@ -13,7 +13,9 @@
         
         .app-container { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); max-width: 450px; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; position: relative;}
         
-        .stepper { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; position: relative; }
+        .version-badge { position: absolute; top: 15px; right: 20px; background: #e7f5ff; color: #007bff; font-size: 12px; font-weight: bold; padding: 4px 8px; border-radius: 4px; border: 1px solid #cce5ff; }
+
+        .stepper { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; margin-bottom: 20px; position: relative; }
         .stepper::before { content: ''; position: absolute; top: 50%; left: 0; right: 0; height: 3px; background: #e0e0e0; z-index: 1; transform: translateY(-50%); }
         .step-dot { width: 35px; height: 35px; border-radius: 50%; background: #e0e0e0; color: #666; display: flex; align-items: center; justify-content: center; font-weight: bold; z-index: 2; border: 3px solid white; transition: 0.3s; }
         .step-dot.active { background: #007bff; color: white; border-color: #cce5ff; }
@@ -63,6 +65,9 @@
 <body>
 
     <div class="app-container">
+
+        <!-- Etiqueta de Versión V1 -->
+        <div class="version-badge">Versión V1</div>
 
         <!-- Barra de Progreso Visual -->
         <div class="stepper">
@@ -145,20 +150,26 @@
                     <input type="checkbox" id="usarFondoBlanco" checked style="width: 20px; height: 20px;" onchange="actualizarDibujo()">
                 </div>
 
-                <!-- NUEVOS CONTROLES DE COLOR Y TRANSPARENCIA -->
                 <div class="filtros-box">
-                    <label class="control-label" style="margin-top:0;">🎨 Estilo de Tinta:</label>
-                    <select id="modoColor" onchange="actualizarDibujo()">
+                    <label class="control-label" style="margin-top:0;">🎨 Estilo de Tinta del Sello:</label>
+                    <select id="modoColorSello" onchange="actualizarDibujo()">
                         <option value="original">Color Original (Conserva azul/negro de foto)</option>
-                        <option value="bn">Blanco y Negro (Tinta negra pura)</option>
+                        <option value="bn">Blanco y Negro (Sello en tinta negra pura)</option>
                     </select>
 
-                    <label class="control-label">💧 Transparencia (Opacidad):</label>
-                    <input type="range" id="rangoOpacidad" min="0.1" max="1.0" step="0.05" value="1.0" oninput="actualizarDibujo()">
+                    <label class="control-label">💧 Transparencia del Sello:</label>
+                    <input type="range" id="rangoOpacidadSello" min="0.1" max="1.0" step="0.05" value="1.0" oninput="actualizarDibujo()">
+
+                    <!-- NUEVO CONTROL: Transparencia independiente para la firma -->
+                    <label class="control-label">✒️ Transparencia de la Firma:</label>
+                    <input type="range" id="rangoOpacidadFirma" min="0.1" max="1.0" step="0.05" value="1.0" oninput="actualizarDibujo()">
                 </div>
 
                 <div id="controlesPosicion">
-                    <label class="control-label" style="color: #007bff;">📏 Ajustar Tamaño de Firma:</label>
+                    <label class="control-label" style="color: #28a745;" id="labelEscalaSello">📏 Ajustar Tamaño de Sello:</label>
+                    <input type="range" id="escalaSello" min="0.1" max="2.0" step="0.1" value="1.0" oninput="actualizarDibujo()">
+
+                    <label class="control-label" style="color: #007bff;" id="labelEscalaFirma">📏 Ajustar Tamaño de Firma:</label>
                     <input type="range" id="escalaFirma" min="0.1" max="4.0" step="0.1" value="1.0" oninput="actualizarDibujo()">
                     
                     <label class="control-label">↔️ Mover Horizontal:</label>
@@ -343,7 +354,12 @@
                 if (d[i+3] < 50) continue; 
                 const lum = 0.3*d[i] + 0.59*d[i+1] + 0.11*d[i+2];
                 if (lum > u) d[i+3] = 0; 
-                else { d[i+3]=255; }
+                else { 
+                    d[i] = 0;
+                    d[i+1] = 0;
+                    d[i+2] = 0;
+                    d[i+3] = 255; 
+                }
             }
             tCtx.putImageData(imgData, 0, 0);
             
@@ -431,7 +447,7 @@
 
         let cropper = null;
 
-        function aplicarFiltroColorYOpacidad(sourceCanvas, modoColor, opacidad) {
+        function aplicarFiltroSello(sourceCanvas, modoColor, opacidad) {
             const temp = document.createElement('canvas');
             temp.width = sourceCanvas.width;
             temp.height = sourceCanvas.height;
@@ -439,25 +455,43 @@
             
             tCtx.drawImage(sourceCanvas, 0, 0);
             
-            if (modoColor === 'bn' || opacidad < 1.0) {
-                const imgData = tCtx.getImageData(0, 0, temp.width, temp.height);
-                const d = imgData.data;
+            const imgData = tCtx.getImageData(0, 0, temp.width, temp.height);
+            const d = imgData.data;
+            
+            for (let i = 0; i < d.length; i += 4) {
+                if (d[i + 3] === 0) continue;
                 
-                for (let i = 0; i < d.length; i += 4) {
-                    if (d[i + 3] === 0) continue;
-                    
-                    if (modoColor === 'bn') {
-                        // Convierte todo a negro puro manteniendo las orillas suaves
-                        d[i] = 0;     // R
-                        d[i + 1] = 0; // G
-                        d[i + 2] = 0; // B
-                    }
-                    
-                    // Aplica transparencia general
-                    d[i + 3] = d[i + 3] * opacidad;
+                if (modoColor === 'bn') {
+                    d[i] = 0;     
+                    d[i + 1] = 0; 
+                    d[i + 2] = 0; 
                 }
-                tCtx.putImageData(imgData, 0, 0);
+                
+                d[i + 3] = d[i + 3] * opacidad;
             }
+            tCtx.putImageData(imgData, 0, 0);
+            return temp;
+        }
+
+        function aplicarOpacidadFirma(sourceCanvas, opacidad) {
+            const temp = document.createElement('canvas');
+            temp.width = sourceCanvas.width;
+            temp.height = sourceCanvas.height;
+            const tCtx = temp.getContext('2d', { willReadFrequently: true });
+            
+            tCtx.drawImage(sourceCanvas, 0, 0);
+            
+            const imgData = tCtx.getImageData(0, 0, temp.width, temp.height);
+            const d = imgData.data;
+            
+            for (let i = 0; i < d.length; i += 4) {
+                if (d[i + 3] === 0) continue;
+                d[i] = 0;
+                d[i + 1] = 0;
+                d[i + 2] = 0;
+                d[i + 3] = d[i + 3] * opacidad;
+            }
+            tCtx.putImageData(imgData, 0, 0);
             return temp;
         }
 
@@ -465,16 +499,18 @@
             const op = document.getElementById('opcionDocumento').value;
             const tCtx = targetCanvas.getContext('2d');
             
-            const esc = parseFloat(document.getElementById('escalaFirma').value);
+            const escFirma = parseFloat(document.getElementById('escalaFirma').value);
+            const escSello = parseFloat(document.getElementById('escalaSello').value);
             const porcentajeX = parseFloat(document.getElementById('posX').value) / 100;
             const porcentajeY = parseFloat(document.getElementById('posY').value) / 100;
             const blanco = document.getElementById('usarFondoBlanco').checked;
-            const modoColor = document.getElementById('modoColor').value;
-            const opacidad = parseFloat(document.getElementById('rangoOpacidad').value);
+            const modoColorSello = document.getElementById('modoColorSello').value;
+            const opacidadSello = parseFloat(document.getElementById('rangoOpacidadSello').value);
+            const opacidadFirma = parseFloat(document.getElementById('rangoOpacidadFirma').value);
 
             if (op === 'firma') {
-                targetCanvas.width = canvas.width * esc;
-                targetCanvas.height = canvas.height * esc;
+                targetCanvas.width = canvas.width * escFirma;
+                targetCanvas.height = canvas.height * escFirma;
             } else {
                 targetCanvas.width = canvasOculto.width || 400;
                 targetCanvas.height = canvasOculto.height || 300;
@@ -487,13 +523,19 @@
                 tCtx.fillRect(0, 0, targetCanvas.width, targetCanvas.height);
             }
 
-            // Procesar sello con color/opacidad si existe
+            // Dibujar Sello con su opacidad independiente
             if (op !== 'firma' && stampPreview.src) {
-                const selloProcesado = aplicarFiltroColorYOpacidad(canvasOculto, modoColor, opacidad);
-                tCtx.drawImage(selloProcesado, 0, 0, targetCanvas.width, targetCanvas.height);
+                const selloProcesado = aplicarFiltroSello(canvasOculto, modoColorSello, opacidadSello);
+                
+                const sw = targetCanvas.width * escSello;
+                const sh = targetCanvas.height * escSello;
+                const sx = (targetCanvas.width - sw) / 2;
+                const sy = (targetCanvas.height - sh) / 2;
+
+                tCtx.drawImage(selloProcesado, sx, sy, sw, sh);
             }
 
-            // Procesar firma con color/opacidad si existe
+            // Dibujar Firma con su opacidad independiente
             if (op !== 'sello') {
                 let escalaBaseInteligente = 1;
                 const dpr = window.devicePixelRatio || 1;
@@ -504,7 +546,7 @@
                     escalaBaseInteligente = (targetCanvas.width * 0.6) / signatureW;
                 }
 
-                const escalaFinal = esc * escalaBaseInteligente;
+                const escalaFinal = escFirma * escalaBaseInteligente;
                 const cw = signatureW * escalaFinal;
                 const ch = signatureH * escalaFinal;
 
@@ -514,14 +556,13 @@
                 const fx = (op === 'firma') ? 0 : (targetCanvas.width - cw) / 2 + (porcentajeX * maxDesplazamientoX);
                 const fy = (op === 'firma') ? 0 : (targetCanvas.height - ch) / 2 + (porcentajeY * maxDesplazamientoY);
                 
-                // Generar canvas temporal de la firma para aplicarle los filtros de color y opacidad
                 const firmaTemp = document.createElement('canvas');
                 firmaTemp.width = canvas.width;
                 firmaTemp.height = canvas.height;
                 const fCtx = firmaTemp.getContext('2d');
                 fCtx.drawImage(canvas, 0, 0);
 
-                const firmaProcesada = aplicarFiltroColorYOpacidad(firmaTemp, modoColor, opacidad);
+                const firmaProcesada = aplicarOpacidadFirma(firmaTemp, opacidadFirma);
                 tCtx.drawImage(firmaProcesada, fx, fy, cw, ch);
             }
         }
@@ -538,22 +579,63 @@
             if (cropper) { cropper.destroy(); cropper = null; }
             
             document.getElementById('escalaFirma').value = 1.0;
+            document.getElementById('escalaSello').value = 1.0;
             document.getElementById('posX').value = 0;
             document.getElementById('posY').value = 0;
-            document.getElementById('modoColor').value = 'original';
-            document.getElementById('rangoOpacidad').value = '1.0';
+            document.getElementById('modoColorSello').value = 'original';
+            document.getElementById('rangoOpacidadSello').value = '1.0';
+            document.getElementById('rangoOpacidadFirma').value = '1.0';
         }
 
         function prepararEdicion() {
             resetearPaso4();
             const op = document.getElementById('opcionDocumento').value;
             
-            if (op === 'sello' || op === 'firma') {
+            // Ocultar o mostrar controles de transparencia y escala según el tipo de documento seleccionado
+            const controlOpacidadSello = document.getElementById('rangoOpacidadSello').previousElementSibling;
+            const inputOpacidadSello = document.getElementById('rangoOpacidadSello');
+            const controlOpacidadFirma = document.getElementById('rangoOpacidadFirma').previousElementSibling;
+            const inputOpacidadFirma = document.getElementById('rangoOpacidadFirma');
+            const controlColorSello = document.getElementById('modoColorSello').previousElementSibling;
+            const selectColorSello = document.getElementById('modoColorSello');
+
+            if (op === 'sello') {
+                controlColorSello.style.display = 'block';
+                selectColorSello.style.display = 'block';
+                controlOpacidadSello.style.display = 'block';
+                inputOpacidadSello.style.display = 'block';
+                controlOpacidadFirma.style.display = 'none';
+                inputOpacidadFirma.style.display = 'none';
+
+                document.getElementById('controlesPosicion').style.display = 'block';
+                document.getElementById('escalaFirma').parentElement.style.display = 'none'; 
+                document.getElementById('escalaSello').style.display = 'block';
+                document.getElementById('labelEscalaSello').style.display = 'block';
+                document.getElementById('tituloPaso4').innerText = "Ajustar Tamaño y Guardar";
+            } else if (op === 'firma') {
+                controlColorSello.style.display = 'none';
+                selectColorSello.style.display = 'none';
+                controlOpacidadSello.style.display = 'none';
+                inputOpacidadSello.style.display = 'none';
+                controlOpacidadFirma.style.display = 'block';
+                inputOpacidadFirma.style.display = 'block';
+
                 document.getElementById('controlesPosicion').style.display = 'none';
                 document.getElementById('tituloPaso4').innerText = "Recortar y Guardar";
             } else {
+                controlColorSello.style.display = 'block';
+                selectColorSello.style.display = 'block';
+                controlOpacidadSello.style.display = 'block';
+                inputOpacidadSello.style.display = 'block';
+                controlOpacidadFirma.style.display = 'block';
+                inputOpacidadFirma.style.display = 'block';
+
                 document.getElementById('controlesPosicion').style.display = 'block';
-                document.getElementById('tituloPaso4').innerText = "Acomodar Firma";
+                document.getElementById('escalaFirma').style.display = 'block';
+                document.getElementById('labelEscalaFirma').style.display = 'block';
+                document.getElementById('escalaSello').style.display = 'block';
+                document.getElementById('labelEscalaSello').style.display = 'block';
+                document.getElementById('tituloPaso4').innerText = "Acomodar Firma y Sello";
             }
 
             document.getElementById('liveCanvas').style.display = 'block';
