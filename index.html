@@ -2,678 +2,630 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard de Llamadas</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Generador de Firma y Sello - Versión Final Limpia</title>
     
-    <!-- Librería para gráficos -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
 
     <style>
-        :root {
-            --primary: #4361ee;
-            --secondary: #3f37c9;
-            --bg: #f8f9fa;
-            --card-bg: #ffffff;
-            --text: #333333;
-        }
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: var(--bg);
-            color: var(--text);
-            margin: 0;
-            padding: 15px;
-        }
-        h2 {
-            text-align: center;
-            color: var(--primary);
-            margin-top: 0;
-        }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; margin: 0; padding: 10px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
         
-        /* =========================================
-           NUEVO: Estilos para los botones de las pestañas
-           ========================================= */
-        .tab-container {
-            display: flex;
-            justify-content: center;
-            gap: 15px;
-            margin-bottom: 20px;
-        }
-        .tab-btn {
-            padding: 10px 20px;
-            cursor: pointer;
-            background-color: #6c757d;
-            color: white;
-            border: none;
-            border-radius: 5px;
-            font-size: 16px;
-            font-weight: bold;
-            transition: background-color 0.3s;
-        }
-        .tab-btn:hover {
-            background-color: #5a6268;
-        }
-        .tab-btn.active {
-            background-color: var(--primary);
-        }
-        .hidden-view {
-            display: none !important;
-        }
-        /* ========================================= */
+        .app-container { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); max-width: 450px; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; position: relative;}
+        
+        .stepper { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; position: relative; }
+        .stepper::before { content: ''; position: absolute; top: 50%; left: 0; right: 0; height: 3px; background: #e0e0e0; z-index: 1; transform: translateY(-50%); }
+        .step-dot { width: 35px; height: 35px; border-radius: 50%; background: #e0e0e0; color: #666; display: flex; align-items: center; justify-content: center; font-weight: bold; z-index: 2; border: 3px solid white; transition: 0.3s; }
+        .step-dot.active { background: #007bff; color: white; border-color: #cce5ff; }
+        .step-dot.completed { background: #28a745; color: white; border-color: #d4edda; }
 
-        .controls {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            background: var(--card-bg);
-            padding: 15px;
-            border-radius: 10px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
-            margin-bottom: 20px;
-            align-items: flex-end;
-        }
-        .control-group {
-            flex: 1;
-            min-width: 140px;
-            display: flex;
-            flex-direction: column;
-        }
-        label {
-            font-size: 0.85em;
-            font-weight: bold;
-            margin-bottom: 5px;
-            color: #555;
-        }
-        input[type="date"], select, button {
-            padding: 8px;
-            border: 1px solid #ccc;
-            border-radius: 5px;
-            font-family: inherit;
-            background-color: white;
-            font-size: 0.95em;
-            outline: none;
-        }
-        select, button {
-            cursor: pointer;
-        }
-        .btn-export {
-            background-color: #10b981;
-            color: white;
-            border: none;
-            font-weight: bold;
-            padding: 10px 15px;
-            transition: background 0.3s;
-        }
-        .btn-export:hover {
-            background-color: #059669;
-        }
-        .kpi-container {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
-            gap: 15px;
-            margin-bottom: 20px;
-        }
-        .kpi-card {
-            background: var(--card-bg);
-            padding: 15px;
-            border-radius: 10px;
-            text-align: center;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
-        }
-        .kpi-value {
-            font-size: 1.8em;
-            font-weight: bold;
-            color: var(--primary);
-        }
-        .kpi-label {
-            font-size: 0.85em;
-            color: #666;
-            text-transform: capitalize;
-        }
+        h3 { margin-top: 0; color: #333; text-align: center; }
+        .step-content { display: none; flex-direction: column; align-items: center; width: 100%; }
+        .step-content.active { display: flex; } 
+
+        select, input[type="range"] { width: 100%; padding: 12px; font-size: 16px; border-radius: 6px; margin-bottom: 15px; border: 1px solid #ccc; box-sizing: border-box; }
         
-        /* Contenedor dinámico para organizar los 3 gráficos */
-        .charts-wrapper {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 20px;
-            margin-bottom: 20px;
-        }
-        .chart-container {
-            background: var(--card-bg);
-            padding: 15px;
-            border-radius: 10px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
-            position: relative;
-            height: 300px;
-        }
+        .tab-container { display: flex; margin-bottom: 15px; border-radius: 6px; overflow: hidden; border: 2px solid #007bff; width: 100%; }
+        .tab-btn { flex: 1; padding: 10px; background: white; color: #007bff; border: none; cursor: pointer; font-weight: bold; font-size: 14px; transition: 0.3s; }
+        .tab-btn.active { background: #007bff; color: white; }
+
+        .signature-wrapper { border: 2px dashed #007bff; border-radius: 6px; width: 300px; height: 200px; margin: 10px auto; position: relative; background-color: white; }
+        canvas.signature-pad { touch-action: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
         
-        .loading {
-            text-align: center;
-            font-weight: bold;
-            color: var(--primary);
-            margin-bottom: 15px;
-            padding: 10px;
-            background: #e8ecff;
-            border-radius: 5px;
-        }
+        button, label.btn { color: white; border: none; padding: 14px; margin: 5px 0; border-radius: 6px; cursor: pointer; font-size: 16px; display: block; width: 100%; font-weight: bold; box-sizing: border-box; text-decoration: none; text-align: center;}
+        .btn-success { background-color: #28a745; }
+        .btn-secondary { background-color: #6c757d; }
+        .btn-clear { background-color: #dc3545; width: auto; display: inline-block; padding: 8px 16px; margin-top: 5px;}
+        .btn-action { background-color: #007bff; }
+        .btn-crop { background-color: #fd7e14; }
         
-        .table-container {
-            background: var(--card-bg);
-            padding: 15px;
-            border-radius: 10px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
-            overflow-x: auto;
-            margin-bottom: 20px;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            text-align: left;
-        }
-        th, td {
-            padding: 10px;
-            border-bottom: 1px solid #eee;
-            font-size: 0.9em;
-        }
-        th {
-            background-color: #f1f3f5;
-            color: #444;
-        }
-        hr.divider {
-            border: 0;
-            height: 2px;
-            background: #e2e8f0;
-            margin: 30px 0;
-        }
+        /* Botón de Compartir Protagonista */
+        .btn-share { background-color: #6f42c1; display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 18px; padding: 16px; box-shadow: 0 4px 6px rgba(111, 66, 193, 0.3); margin-bottom: 20px;}
+        .btn-share:active { transform: translateY(2px); box-shadow: 0 2px 3px rgba(111, 66, 193, 0.3); }
+
+        .nav-buttons { display: flex; justify-content: space-between; gap: 10px; width: 100%; margin-top: 20px; border-top: 1px solid #eee; padding-top: 15px; }
+        .nav-buttons button { margin: 0; width: 48%; }
+
+        input[type="file"] { display: none; }
+        img.preview { max-width: 100%; display: none; margin-top: 10px; border: 1px solid #ccc; background-color: #eee; border-radius: 6px;}
+        
+        .cropper-container-box { width: 100%; margin-top: 10px; min-height: 250px; background-color: #eee; border: 1px solid #ccc; overflow: hidden; border-radius: 6px;}
+        #imageToCrop { max-width: 100%; display: block; }
+        #combinedImage { display: none; width: 100%; margin-top: 15px; border: 1px solid #333; background-color: white; border-radius: 6px;}
+        
+        .control-label { font-size: 13px; font-weight: bold; margin-top: 12px; display: block; color: #555; width: 100%; text-align: left; }
+        .flex-row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; width: 100%; padding: 10px; background: #f8f9fa; border-radius: 6px; border: 1px solid #eee; box-sizing: border-box;}
+        
+        .filtros-box { background:#f8f9fa; padding:15px; border-radius:6px; margin-top:10px; width: 100%; box-sizing: border-box; border: 1px solid #eee;}
+        .panel-acciones { display: none; width: 100%; margin-top: 15px; border-top: 2px dashed #ccc; padding-top: 15px; text-align: center; }
+        .nota-exito { font-size: 14px; color: #28a745; text-align: center; margin-bottom: 15px; font-weight: bold; }
     </style>
 </head>
 <body>
 
-    <h2>Dashboard de Llamadas</h2>
+    <div class="app-container">
 
-    <!-- =========================================
-         NUEVO: Botones para cambiar de vista 
-         ========================================= -->
-    <div class="tab-container">
-        <button id="btn-dashboard" class="tab-btn active" onclick="switchView('dashboard')">Ver Dashboard</button>
-        <button id="btn-exportar" class="tab-btn" onclick="switchView('exportar')">Ver Módulo de Exportación</button>
-    </div>
+        <!-- Barra de Progreso Visual -->
+        <div class="stepper">
+            <div class="step-dot active" id="dot-1">1</div>
+            <div class="step-dot" id="dot-2">2</div>
+            <div class="step-dot" id="dot-3">3</div>
+            <div class="step-dot" id="dot-4">4</div>
+        </div>
 
-    <!-- =========================================
-         SECCIÓN 1: DASHBOARD (Visible por defecto)
-         ========================================= -->
-    <div id="view-dashboard">
-        <div id="status" class="loading">Cargando datos seguros desde Google Sheets...</div>
+        <!-- PASO 1: Elegir Documento -->
+        <div class="step-content active" id="paso-1">
+            <h3>Paso 1: ¿Qué deseas crear?</h3>
+            <p style="color: #666; font-size: 14px; text-align: center; margin-bottom: 20px;">Elige el tipo de documento para comenzar.</p>
+            <select id="opcionDocumento">
+                <option value="ambos">Firma + Sello Fotográfico</option>
+                <option value="firma">Solo Firma (Fondo Transparente)</option>
+                <option value="sello">Solo Sello (Fondo Transparente)</option>
+            </select>
+        </div>
 
-        <!-- Filtros principales de fecha y usuario -->
-        <div class="controls">
-            <div class="control-group">
-                <label for="startDate">Desde:</label>
-                <input type="date" id="startDate">
+        <!-- PASO 2: Firma -->
+        <div class="step-content" id="paso-2">
+            <h3>Paso 2: Tu Firma</h3>
+            
+            <div class="tab-container">
+                <button id="btnTabDibujar" class="tab-btn active" onclick="setModoFirma('dibujar')">✏️ Dibujar</button>
+                <button id="btnTabSubirFirmaGallery" class="tab-btn" onclick="setModoFirma('subir')">📁 De Galería</button>
             </div>
-            <div class="control-group">
-                <label for="endDate">Hasta:</label>
-                <input type="date" id="endDate">
+
+            <div id="controlesSubirFirma" style="display:none; width: 100%;">
+                <label for="firmaInput" class="btn btn-action">📁 Elegir Foto de Firma</label>
+                <input type="file" id="firmaInput" accept="image/*">
+                <div id="ajustesFirmaSubida" class="filtros-box" style="display:none;">
+                    <label class="control-label" style="margin-top:0;">Eliminar papel blanco:</label>
+                    <input type="range" id="toleranciaFirma" min="0" max="255" value="150" oninput="procesarFirmaSubida()">
+                </div>
             </div>
-            <div class="control-group">
-                <label id="userLabel" for="userFilter">Funcionario / Asesor:</label>
-                <select id="userFilter">
-                    <option value="">Cargando funcionarios...</option>
-                </select>
+
+            <div class="signature-wrapper" id="wrapperFirma">
+                <canvas id="signaturePad" width="300" height="200" class="signature-pad"></canvas>
+            </div>
+            
+            <div style="text-align:center;">
+                <button id="btnLimpiarFirma" class="btn-clear" onclick="clearSignature()">🗑️ Borrar Trazos</button>
             </div>
         </div>
 
-        <!-- Tarjetas de resumen (KPIs) dinámicas -->
-        <div class="kpi-container" id="kpi-container"></div>
+        <!-- PASO 3: Sello -->
+        <div class="step-content" id="paso-3">
+            <h3>Paso 3: Tu Sello</h3>
+            
+            <div class="tab-container">
+                <button id="btnTabSelloCamera" class="tab-btn active" onclick="setModoSello('camera')">📷 Cámara</button>
+                <button id="btnTabSelloGallery" class="tab-btn" onclick="setModoSello('gallery')">📁 De Galería</button>
+            </div>
 
-        <!-- Gráficos agrupados -->
-        <div class="charts-wrapper">
-            <div class="chart-container">
-                <canvas id="chartCargo"></canvas>
+            <div style="width: 100%;">
+                <label for="stampInputCamera" class="btn btn-action" id="labelSelloCamera">📷 Tomar Foto del Sello</label>
+                <input type="file" id="stampInputCamera" accept="image/*" capture="environment">
+                
+                <label for="stampInputGallery" class="btn btn-action" id="labelSelloGallery" style="display:none;">📁 Elegir Sello</label>
+                <input type="file" id="stampInputGallery" accept="image/*">
             </div>
-            <div class="chart-container">
-                <canvas id="chartLista"></canvas>
+            
+            <div id="ajustesSello" class="filtros-box" style="display:none;">
+                <label class="control-label" style="margin-top:0;">Desliza para dejar solo la tinta negra:</label>
+                <input type="range" id="toleranciaSello" min="0" max="255" value="150" oninput="procesarSello()">
+                <img id="stampPreview" class="preview" alt="Sello procesado">
             </div>
-            <!-- Nuevo Gráfico -->
-            <div class="chart-container">
-                <canvas id="chartInteresadosCargo"></canvas>
-            </div>
-        </div>
-    </div>
-
-    <!-- =========================================
-         SECCIÓN 2: EXPORTACIÓN (Oculta por defecto)
-         ========================================= -->
-    <div id="view-exportar" class="hidden-view">
-        <hr class="divider">
-        <h2>Módulo de Exportación de Datos</h2>
-
-        <!-- Controles de la Tabla Exportable -->
-        <div class="controls">
-            <div class="control-group">
-                <label for="listaFilter">Filtrar tabla por Estado de Lista:</label>
-                <select id="listaFilter">
-                    <option value="TODOS">Todos los estados</option>
-                </select>
-            </div>
-            <div class="control-group" style="flex: 0 1 auto;">
-                <button id="btnExport" class="btn-export">Exportar a CSV 📥</button>
-            </div>
+            <canvas id="selloCanvasOculto" style="display:none;"></canvas>
         </div>
 
-        <!-- Tabla de visualización de datos filtrados -->
-        <div class="table-container">
-            <table id="dataTable">
-                <thead>
-                    <tr>
-                        <th>Cédula</th>
-                        <th>Nombre</th>
-                        <th>Cargo</th>
-                        <th>Celular</th>
-                        <th>Estado Lista</th>
-                    </tr>
-                </thead>
-                <tbody id="dataTableBody">
-                    <!-- Los datos se inyectarán aquí -->
-                </tbody>
-            </table>
+        <!-- PASO 4: Combinar y Editar -->
+        <div class="step-content" id="paso-4">
+            <h3 id="tituloPaso4">Ajustes Finales</h3>
+            
+            <div id="panelAjustes">
+                <div class="flex-row">
+                    <span style="font-size: 14px; font-weight:bold; color: #333;">Fondo Blanco (Recomendado)</span>
+                    <input type="checkbox" id="usarFondoBlanco" checked style="width: 20px; height: 20px;" onchange="actualizarDibujo()">
+                </div>
+
+                <div id="controlesPosicion">
+                    <label class="control-label" style="color: #007bff;">📏 Ajustar Tamaño de Firma:</label>
+                    <input type="range" id="escalaFirma" min="0.1" max="4.0" step="0.1" value="1.0" oninput="actualizarDibujo()">
+                    
+                    <label class="control-label">↔️ Mover Horizontal:</label>
+                    <input type="range" id="posX" min="-100" max="100" step="1" value="0" oninput="actualizarDibujo()">
+
+                    <label class="control-label">↕️ Mover Vertical:</label>
+                    <input type="range" id="posY" min="-100" max="100" step="1" value="0" oninput="actualizarDibujo()">
+                </div>
+            </div>
+
+            <button id="btnIrARecorte" class="btn-action" onclick="activarRecortador()" style="margin-top:15px;">✂️ Confirmar Posición y Recortar</button>
+
+            <canvas id="liveCanvas" class="preview" style="width:100%; height:auto; display:none; border: 2px solid #fd7e14; margin-top:15px; background: white; border-radius: 6px;"></canvas>
+            
+            <div id="contenedorCropper" class="cropper-container-box" style="display:none;">
+                <img id="imageToCrop" src="">
+            </div>
+            
+            <button id="btnFinalizarTodo" class="btn-crop" style="display:none; margin-top: 15px;" onclick="finalizarRecorte()">✔️ Generar Documento</button>
+
+            <img id="combinedImage" alt="Resultado Final">
+            
+            <!-- ENLACE OCULTO PARA EL AUTOGUARDADO -->
+            <a id="downloadLink" style="display:none;"></a>
+            
+            <!-- PANEL DE ACCIONES LIMPIO -->
+            <div id="panelAcciones" class="panel-acciones">
+                <p class="nota-exito">✅ ¡Imagen guardada en tu galería!</p>
+                
+                <button class="btn-share" onclick="compartirDirectamente()">📤 Compartir (Auto-adjuntar)</button>
+
+                <button class="btn-secondary" onclick="softResetApp()">🔄 Terminar y Crear Nuevo</button>
+            </div>
+            
         </div>
+
+        <div class="nav-buttons" id="navButtons">
+            <button id="btnBack" class="btn-secondary" onclick="navegar(-1)" style="display: none;">⬅️ Atrás</button>
+            <button id="btnNext" class="btn-action" onclick="navegar(1)" style="width: 100%;">Siguiente ➡️</button>
+        </div>
+
+        <canvas id="processCanvas" style="display:none;"></canvas>
     </div>
 
     <script>
-        // =========================================
-        // NUEVA FUNCIÓN: Cambiar entre Dashboard y Exportación
-        // =========================================
-        function switchView(view) {
-            if (view === 'dashboard') {
-                document.getElementById('view-dashboard').classList.remove('hidden-view');
-                document.getElementById('view-exportar').classList.add('hidden-view');
-                document.getElementById('btn-dashboard').classList.add('active');
-                document.getElementById('btn-exportar').classList.remove('active');
-            } else {
-                document.getElementById('view-dashboard').classList.add('hidden-view');
-                document.getElementById('view-exportar').classList.remove('hidden-view');
-                document.getElementById('btn-dashboard').classList.remove('active');
-                document.getElementById('btn-exportar').classList.add('active');
-            }
-        }
+        // --- VARIABLE GLOBAL PARA COMPARTIR ---
+        let urlFinalGenerada = "";
 
-        // =========================================
-        // TU CÓDIGO ORIGINAL INTACTO DESDE AQUÍ
-        // =========================================
-        
-        // ID de tu hoja de cálculo de Google
-        const sheetID = '1VUkxrVjr2P2_XZYGGnSk08SHGw4gvxQlRURVsEYryZI';
-        
-        let rawData = [];
-        let currentFilteredData = [];
-        let chartCargoInstance = null;
-        let chartListaInstance = null;
-        let chartInteresadosInstance = null; // Instancia para el nuevo gráfico
-        let userColumnKey = null;
+        // --- ESTADO Y NAVEGACIÓN (WIZARD) ---
+        let pasoActual = 1;
 
-        window.onload = () => {
-            fetchData();
+        function navegar(direccion) {
+            const op = document.getElementById('opcionDocumento').value;
             
-            document.getElementById('startDate').addEventListener('change', filterAndUpdate);
-            document.getElementById('endDate').addEventListener('change', filterAndUpdate);
-            document.getElementById('userFilter').addEventListener('change', filterAndUpdate);
-            
-            document.getElementById('listaFilter').addEventListener('change', actualizarTabla);
-            document.getElementById('btnExport').addEventListener('click', exportarCSV);
-        };
-
-        function fetchData() {
-            const jsonpURL = `https://docs.google.com/spreadsheets/d/${sheetID}/gviz/tq?tqx=responseHandler:handleData`;
-            const script = document.createElement('script');
-            script.src = jsonpURL;
-            script.onerror = function() {
-                document.getElementById('status').innerText = 'Error de conexión. Asegúrate de estar conectado a internet.';
-                document.getElementById('status').style.color = 'red';
-            };
-            document.head.appendChild(script);
-        }
-
-        window.handleData = function(response) {
-            try {
-                if (!response || !response.table) {
-                    document.getElementById('status').innerText = 'Error: Estructura de tabla no reconocida.';
-                    document.getElementById('status').style.color = 'red';
+            if (direccion === 1) {
+                if (pasoActual === 3 && op !== 'firma' && (!stampPreview.src || stampPreview.style.display === 'none')) {
+                    alert("Por favor, toma o sube la foto del sello antes de continuar.");
                     return;
                 }
-
-                const cols = response.table.cols.map(col => col ? (col.label || '').trim() : '');
-                const rows = response.table.rows;
-
-                rawData = rows.map(row => {
-                    let rowDataObj = {};
-                    if (row && row.c) {
-                        row.c.forEach((cell, index) => {
-                            const colName = cols[index];
-                            if (colName) {
-                                let val = '';
-                                if (cell) {
-                                    val = cell.f !== undefined && cell.f !== null ? cell.f : (cell.v !== undefined && cell.v !== null ? cell.v : '');
-                                }
-                                rowDataObj[colName] = String(val).trim();
-                            }
-                        });
-                    }
-                    return rowDataObj;
-                });
-
-                rawData = rawData.filter(row => row['Hora de llamada'] && row['Hora de llamada'] !== '');
-
-                if (rawData.length === 0) {
-                    document.getElementById('status').innerText = 'Error: No se encontraron datos válidos.';
-                    document.getElementById('status').style.color = 'red';
+                if (pasoActual === 2 && modoFirmaActual === 'subir' && !document.getElementById('firmaInput').files.length && isCanvasEmpty(canvas)) {
+                    alert("Por favor, sube la foto de tu firma.");
                     return;
                 }
-
-                document.getElementById('status').style.display = 'none';
-                
-                configurarFiltroUsuario();
-                configurarFiltroLista(); 
-                establecerFechasPorDefecto();
-                filterAndUpdate();
-
-            } catch (error) {
-                console.error(error);
-                document.getElementById('status').innerText = 'Ocurrió un error procesando los datos: ' + error.message;
-                document.getElementById('status').style.color = 'red';
             }
+
+            let nuevoPaso = pasoActual + direccion;
+
+            if (direccion === 1) {
+                if (pasoActual === 1 && op === 'sello') nuevoPaso = 3; 
+                if (pasoActual === 2 && op === 'firma') nuevoPaso = 4; 
+            } else if (direccion === -1) {
+                if (pasoActual === 4 && op === 'firma') nuevoPaso = 2; 
+                if (pasoActual === 3 && op === 'sello') nuevoPaso = 1; 
+            }
+
+            if (nuevoPaso >= 1 && nuevoPaso <= 4) {
+                pasoActual = nuevoPaso;
+                actualizarVistaPaso();
+                
+                if (pasoActual === 4) {
+                    prepararEdicion();
+                }
+            }
+        }
+
+        function actualizarVistaPaso() {
+            for (let i = 1; i <= 4; i++) {
+                document.getElementById(`paso-${i}`).classList.remove('active');
+                const dot = document.getElementById(`dot-${i}`);
+                dot.classList.remove('active');
+                if (i < pasoActual) { dot.classList.add('completed'); } 
+                else { dot.classList.remove('completed'); }
+            }
+
+            document.getElementById(`paso-${pasoActual}`).classList.add('active');
+            document.getElementById(`dot-${pasoActual}`).classList.add('active');
+
+            const btnBack = document.getElementById('btnBack');
+            const btnNext = document.getElementById('btnNext');
+            
+            btnBack.style.display = (pasoActual === 1 || pasoActual === 4) ? 'none' : 'block';
+            btnNext.style.width = (pasoActual === 1) ? '100%' : '48%';
+            
+            if (pasoActual === 4) { document.getElementById('navButtons').style.display = 'none'; } 
+            else { document.getElementById('navButtons').style.display = 'flex'; resetearPaso4(); }
+        }
+
+        function isCanvasEmpty(cv) {
+            const temp = document.createElement('canvas');
+            temp.width = cv.width; temp.height = cv.height;
+            return cv.toDataURL() === temp.toDataURL();
+        }
+
+        // --- PESTAÑAS DE FIRMA ---
+        let modoFirmaActual = 'dibujar';
+        function setModoFirma(modo) {
+            modoFirmaActual = modo;
+            document.getElementById('btnTabDibujar').classList.remove('active');
+            document.getElementById('btnTabSubirFirmaGallery').classList.remove('active');
+            
+            if (modo === 'dibujar') {
+                document.getElementById('btnTabDibujar').classList.add('active');
+                document.getElementById('controlesSubirFirma').style.display = 'none';
+                document.getElementById('btnLimpiarFirma').style.display = 'inline-block';
+                document.getElementById('wrapperFirma').style.pointerEvents = 'auto';
+            } else {
+                document.getElementById('btnTabSubirFirmaGallery').classList.add('active');
+                document.getElementById('controlesSubirFirma').style.display = 'block';
+                document.getElementById('btnLimpiarFirma').style.display = 'none';
+                document.getElementById('wrapperFirma').style.pointerEvents = 'none';
+            }
+            clearSignature();
+        }
+
+        // --- CANVA DE FIRMA MANUAL ---
+        const canvas = document.getElementById('signaturePad');
+        const ctx = canvas.getContext('2d');
+        let isDrawing = false;
+        const BASE_W = 300, BASE_H = 200;
+
+        function initCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = BASE_W * dpr; canvas.height = BASE_H * dpr;
+            ctx.scale(dpr, dpr);
+            ctx.strokeStyle = "#000"; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.lineCap = "round";
+        }
+        initCanvas();
+
+        const getCoords = (e) => {
+            const r = canvas.getBoundingClientRect();
+            const t = e.touches ? e.touches[0] : e;
+            return { x: t.clientX - r.left, y: t.clientY - r.top };
         };
 
-        function configurarFiltroUsuario() {
-            const userFilterSelect = document.getElementById('userFilter');
-            userFilterSelect.innerHTML = '<option value="">Todos los funcionarios</option>';
-            if (rawData.length === 0) return;
+        canvas.addEventListener('mousedown', (e) => { if(modoFirmaActual==='subir') return; isDrawing = true; const c = getCoords(e); ctx.beginPath(); ctx.moveTo(c.x, c.y); });
+        canvas.addEventListener('mousemove', (e) => { if(isDrawing) { const c = getCoords(e); ctx.lineTo(c.x, c.y); ctx.stroke(); } });
+        window.addEventListener('mouseup', () => isDrawing = false);
+        canvas.addEventListener('touchstart', (e) => { if(modoFirmaActual==='subir') return; e.preventDefault(); isDrawing = true; const c = getCoords(e); ctx.beginPath(); ctx.moveTo(c.x, c.y); }, {passive:false});
+        canvas.addEventListener('touchmove', (e) => { if(modoFirmaActual==='subir') return; e.preventDefault(); if(isDrawing) { const c = getCoords(e); ctx.lineTo(c.x, c.y); ctx.stroke(); } }, {passive:false});
+        window.addEventListener('touchend', () => isDrawing = false);
 
-            const keys = Object.keys(rawData[0]);
-            const keywords = ['asesor', 'usuario', 'funcionario', 'agente', 'operador', 'responsable', 'registrado', 'creado', 'quien'];
-            
-            userColumnKey = keys.find(key => {
-                const lowerKey = key.toLowerCase();
-                return keywords.some(keyword => lowerKey.includes(keyword));
-            });
+        function clearSignature() { ctx.clearRect(0, 0, canvas.width, canvas.height); }
 
-            if (!userColumnKey) {
-                userColumnKey = keys.find(key => key.toLowerCase().includes('nombre completo'));
+        // --- SUBIR FOTO DE FIRMA ---
+        let imgFirmaSubida = new Image();
+        document.getElementById('firmaInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    imgFirmaSubida.onload = () => { document.getElementById('ajustesFirmaSubida').style.display = 'block'; procesarFirmaSubida(); };
+                    imgFirmaSubida.src = ev.target.result;
+                };
+                reader.readAsDataURL(file);
             }
-
-            if (userColumnKey) {
-                document.getElementById('userLabel').innerText = `Filtrar por ${userColumnKey}:`;
-                const usuariosUnicos = [...new Set(rawData.map(row => (row[userColumnKey] || '').trim()))]
-                    .filter(val => val !== '').sort();
-
-                usuariosUnicos.forEach(usuario => {
-                    const option = document.createElement('option');
-                    option.value = usuario;
-                    option.text = usuario;
-                    userFilterSelect.appendChild(option);
-                });
-            } else {
-                document.getElementById('userLabel').innerText = 'Funcionario / Asesor:';
-                userFilterSelect.innerHTML += '<option disabled>(No se halló columna)</option>';
-            }
-        }
-
-        function configurarFiltroLista() {
-            const listaFilterSelect = document.getElementById('listaFilter');
-            listaFilterSelect.innerHTML = '<option value="TODOS">Todos los estados</option>';
-            
-            const estadosUnicos = [...new Set(rawData.map(row => (row['LISTA'] || 'Sin clasificar').trim()))]
-                    .filter(val => val !== '').sort();
-
-            estadosUnicos.forEach(estado => {
-                const option = document.createElement('option');
-                option.value = estado;
-                option.text = estado;
-                listaFilterSelect.appendChild(option);
-            });
-        }
-
-        function parseSheetDate(dateString) {
-            if(!dateString) return null;
-            let datePart = dateString.split(',')[0].trim(); 
-            let parts = datePart.split('/');
-            if(parts.length === 3) {
-                return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
-            }
-            return null;
-        }
-
-        function establecerFechasPorDefecto() {
-            let fechasValidas = rawData.map(r => parseSheetDate(r['Hora de llamada'])).filter(d => d).sort();
-            if(fechasValidas.length > 0) {
-                document.getElementById('startDate').value = fechasValidas[0]; 
-                document.getElementById('endDate').value = fechasValidas[fechasValidas.length - 1]; 
-            }
-        }
-
-        function filterAndUpdate() {
-            const start = document.getElementById('startDate').value;
-            const end = document.getElementById('endDate').value;
-            const selectedUser = document.getElementById('userFilter').value;
-
-            currentFilteredData = rawData.filter(row => {
-                let rowDate = parseSheetDate(row['Hora de llamada']);
-                if(!rowDate) return false;
-                
-                let inRange = true;
-                if(start && rowDate < start) inRange = false;
-                if(end && rowDate > end) inRange = false;
-                
-                if(inRange && selectedUser && userColumnKey) {
-                    let rowUser = (row[userColumnKey] || '').trim();
-                    if(rowUser !== selectedUser) inRange = false;
-                }
-                return inRange;
-            });
-
-            actualizarKPIs(currentFilteredData);
-            actualizarGraficos(currentFilteredData);
-            actualizarTabla(); 
-        }
-
-        function actualizarKPIs(data) {
-            const kpiContainer = document.getElementById('kpi-container');
-            const cargosCount = {};
-            
-            data.forEach(row => {
-                let cargo = (row['Cargo'] || 'Desconocido').trim().toLowerCase();
-                if (cargo !== '') {
-                    cargosCount[cargo] = (cargosCount[cargo] || 0) + 1;
-                }
-            });
-
-            let htmlCards = `
-                <div class="kpi-card">
-                    <div class="kpi-value">${data.length}</div>
-                    <div class="kpi-label">Total Llamadas</div>
-                </div>
-            `;
-
-            Object.keys(cargosCount).forEach(cargo => {
-                htmlCards += `
-                    <div class="kpi-card">
-                        <div class="kpi-value">${cargosCount[cargo]}</div>
-                        <div class="kpi-label">${cargo}</div>
-                    </div>
-                `;
-            });
-
-            kpiContainer.innerHTML = htmlCards;
-        }
-
-        function actualizarGraficos(data) {
-            const cargosCount = {};
-            const listaCount = {};
-            const interesadosCargoCount = {}; // Nuevo contador
-
-            data.forEach(row => {
-                let cargo = (row['Cargo'] || 'Desconocido').trim();
-                let lista = (row['LISTA'] || 'Sin clasificar').trim();
-
-                cargosCount[cargo] = (cargosCount[cargo] || 0) + 1;
-                listaCount[lista] = (listaCount[lista] || 0) + 1;
-                
-                // Lógica para el nuevo gráfico (Filtramos solo los 'INTERESADOS')
-                if(lista.toUpperCase() === 'INTERESADO') {
-                    interesadosCargoCount[cargo] = (interesadosCargoCount[cargo] || 0) + 1;
-                }
-            });
-
-            renderChartCargo(Object.keys(cargosCount), Object.values(cargosCount));
-            renderChartLista(Object.keys(listaCount), Object.values(listaCount));
-            renderChartInteresados(Object.keys(interesadosCargoCount), Object.values(interesadosCargoCount)); // Renderizamos nuevo gráfico
-        }
-
-        function actualizarTabla() {
-            const tbody = document.getElementById('dataTableBody');
-            tbody.innerHTML = '';
-            
-            const estadoFiltro = document.getElementById('listaFilter').value;
-            
-            const tableData = currentFilteredData.filter(row => {
-                if(estadoFiltro === 'TODOS') return true;
-                let estadoFila = (row['LISTA'] || 'Sin clasificar').trim();
-                return estadoFila === estadoFiltro;
-            });
-
-            if (tableData.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">No hay registros para este filtro</td></tr>';
-                return;
-            }
-
-            tableData.forEach(row => {
-                const tr = document.createElement('tr');
-                
-                let doc = row['Documento'] || '';
-                let nombre = row['Nombre Completo'] || '';
-                let cargo = row['Cargo'] || '';
-                let celular = row['Telefono'] || '';
-                let lista = row['LISTA'] || 'Sin clasificar';
-
-                tr.innerHTML = `
-                    <td>${doc}</td>
-                    <td>${nombre}</td>
-                    <td>${cargo}</td>
-                    <td>${celular}</td>
-                    <td>${lista}</td>
-                `;
-                tbody.appendChild(tr);
-            });
-        }
-
-        function exportarCSV() {
-            let csv = [];
-            let rows = document.querySelectorAll("#dataTable tr");
-            
-            for (let i = 0; i < rows.length; i++) {
-                let row = [], cols = rows[i].querySelectorAll("td, th");
-                for (let j = 0; j < cols.length; j++) {
-                    let data = cols[j].innerText.replace(/"/g, '""');
-                    row.push('"' + data + '"');
-                }
-                csv.push(row.join(","));
-            }
-
-            let csvFile = new Blob(["\ufeff" + csv.join("\n")], {type: "text/csv;charset=utf-8;"});
-            let downloadLink = document.createElement("a");
-            downloadLink.download = "Listado_Filtrado_Dashboard.csv";
-            downloadLink.href = window.URL.createObjectURL(csvFile);
-            downloadLink.style.display = "none";
-            document.body.appendChild(downloadLink);
-            downloadLink.click();
-            document.body.removeChild(downloadLink);
-        }
-
-        function renderChartCargo(labels, data) {
-            const ctx = document.getElementById('chartCargo').getContext('2d');
-            if(chartCargoInstance) chartCargoInstance.destroy(); 
-            chartCargoInstance = new Chart(ctx, {
-                type: 'bar',
-                data: {
-                    labels: labels,
-                    datasets: [{
-                        label: 'Llamadas por Cargo',
-                        data: data,
-                        backgroundColor: ['#4361ee', '#3f37c9', '#4895ef'],
-                        borderRadius: 5
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: { legend: { display: false }, title: { display: true, text: 'Distribución por Cargo' } }
-                }
-            });
-        }
-
-        function renderChartLista(labels, data) {
-            const ctx = document.getElementById('chartLista').getContext('2d');
-            if(chartListaInstance) chartListaInstance.destroy();
-            chartListaInstance = new Chart(ctx, {
-                type: 'doughnut',
-                data: {
-                    labels: labels,
-                    datasets: [{
-                        data: data,
-                        backgroundColor: [
-                            '#4cc9f0', '#4361ee', '#f72585', '#b5179e', 
-                            '#7209b7', '#3f37c9', '#4895ef', '#cccccc'
-                        ]
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } },
-                        title: { display: true, text: 'Estado de Lista' }
-                    }
-                }
-            });
-        }
-
-        // Nueva función para el gráfico de pastel de interesados por cargo
-        function renderChartInteresados(labels, data) {
-            const ctx = document.getElementById('chartInteresadosCargo').getContext('2d');
-            if(chartInteresadosInstance) chartInteresadosInstance.destroy();
-            chartInteresadosInstance = new Chart(ctx, {
-                type: 'pie', // Gráfico de Biscocho/Pastel
-                data: {
-                    labels: labels,
-                    datasets: [{
-                        data: data,
-                        backgroundColor: [
-                            '#10b981', '#fb8500', '#ffb703', '#8ecae6', 
-                            '#219ebc', '#023047', '#ff595e', '#8ac926'
-                        ]
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } },
-                        title: { display: true, text: 'Interesados por Cargo' }
-                    }
-                }
-            });
-        }
-
-        // Script para insertar el logo dinámicamente
-        window.addEventListener('load', function() {
-            const logo = document.createElement('img');
-            logo.src = 'https://lh3.googleusercontent.com/d/1MjgNe-zgyiBPShxkwT5053JND1hc4jY8';
-            logo.alt = 'Logo Empresa';
-            logo.style.display = 'block';
-            logo.style.margin = '0 auto 20px auto';
-            logo.style.maxWidth = '200px';
-            const h2 = document.querySelector('h2');
-            document.body.insertBefore(logo, h2);
         });
+
+        function procesarFirmaSubida() {
+            if (!imgFirmaSubida.src) return;
+            const tempCanvas = document.createElement('canvas');
+            const tCtx = tempCanvas.getContext('2d', { willReadFrequently: true });
+            
+            const MAX = 800;
+            let w = imgFirmaSubida.width, h = imgFirmaSubida.height;
+            if (w > MAX) { h *= (MAX/w); w = MAX; }
+            
+            tempCanvas.width = w; tempCanvas.height = h;
+            tCtx.drawImage(imgFirmaSubida, 0, 0, w, h);
+            
+            const imgData = tCtx.getImageData(0,0,w,h);
+            const d = imgData.data;
+            const u = parseInt(document.getElementById('toleranciaFirma').value);
+            
+            for (let i=0; i<d.length; i+=4) {
+                if (d[i+3] < 50) continue; 
+                const lum = 0.3*d[i] + 0.59*d[i+1] + 0.11*d[i+2];
+                if (lum > u) d[i+3] = 0; 
+                else { d[i]=d[i+1]=d[i+2]=0; d[i+3]=255; }
+            }
+            tCtx.putImageData(imgData, 0, 0);
+            
+            clearSignature();
+            const dpr = window.devicePixelRatio || 1;
+            const targetW = canvas.width / dpr;
+            const targetH = canvas.height / dpr;
+            const scale = Math.min(targetW / w, targetH / h);
+            const newW = w * scale, newH = h * scale;
+            const x = (targetW - newW) / 2, y = (targetH - newH) / 2;
+            ctx.drawImage(tempCanvas, x, y, newW, newH);
+        }
+
+        // --- SUBIR SELLO ---
+        let modoSelloActual = 'camera';
+        function setModoSello(modo) {
+            modoSelloActual = modo;
+            document.getElementById('btnTabSelloCamera').classList.remove('active');
+            document.getElementById('btnTabSelloGallery').classList.remove('active');
+            
+            document.getElementById('labelSelloCamera').style.display = 'none';
+            document.getElementById('labelSelloGallery').style.display = 'none';
+
+            if (modo === 'camera') {
+                document.getElementById('btnTabSelloCamera').classList.add('active');
+                document.getElementById('labelSelloCamera').style.display = 'block';
+            } else {
+                document.getElementById('btnTabSelloGallery').classList.add('active');
+                document.getElementById('labelSelloGallery').style.display = 'block';
+            }
+            clearSello();
+        }
+
+        function clearSello() {
+            imgSello = new Image();
+            imgSello.src = '';
+            stampPreview.src = '';
+            stampPreview.style.display = 'none';
+            document.getElementById('ajustesSello').style.display = 'none';
+            document.getElementById('stampInputCamera').value = '';
+            document.getElementById('stampInputGallery').value = '';
+        }
+
+        let imgSello = new Image();
+        const stampPreview = document.getElementById('stampPreview');
+        const canvasOculto = document.getElementById('selloCanvasOculto');
+        const ctxOculto = canvasOculto.getContext('2d', { willReadFrequently: true });
+
+        document.getElementById('stampInputCamera').addEventListener('change', function(e) { handleStampFile(e); });
+        document.getElementById('stampInputGallery').addEventListener('change', function(e) { handleStampFile(e); });
+
+        function handleStampFile(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    imgSello.onload = () => { document.getElementById('ajustesSello').style.display = 'block'; procesarSello(); };
+                    imgSello.src = ev.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function procesarSello() {
+            if (!imgSello.src) return;
+            const MAX = 1200;
+            let w = imgSello.width, h = imgSello.height;
+            if (w > MAX) { h *= (MAX/w); w = MAX; }
+            canvasOculto.width = w; canvasOculto.height = h;
+            ctxOculto.drawImage(imgSello, 0, 0, w, h);
+            
+            const imgData = ctxOculto.getImageData(0,0,w,h);
+            const d = imgData.data;
+            const u = parseInt(document.getElementById('toleranciaSello').value);
+            
+            for (let i=0; i<d.length; i+=4) {
+                if (d[i+3] < 50) continue; 
+                const lum = 0.3*d[i] + 0.59*d[i+1] + 0.11*d[i+2];
+                if (lum > u) d[i+3] = 0; 
+                else { d[i]=d[i+1]=d[i+2]=0; d[i+3]=255; }
+            }
+            ctxOculto.putImageData(imgData, 0, 0);
+            stampPreview.src = canvasOculto.toDataURL('image/png');
+            stampPreview.style.display = 'block';
+        }
+
+        // --- PASO 4: EDICIÓN Y RECORTE ---
+        let cropper = null;
+
+        function dibujarCombinacion(targetCanvas) {
+            const op = document.getElementById('opcionDocumento').value;
+            const tCtx = targetCanvas.getContext('2d');
+            
+            const esc = parseFloat(document.getElementById('escalaFirma').value);
+            const porcentajeX = parseFloat(document.getElementById('posX').value) / 100;
+            const porcentajeY = parseFloat(document.getElementById('posY').value) / 100;
+            const blanco = document.getElementById('usarFondoBlanco').checked;
+
+            if (op === 'firma') {
+                targetCanvas.width = canvas.width * esc;
+                targetCanvas.height = canvas.height * esc;
+            } else {
+                targetCanvas.width = canvasOculto.width || 400;
+                targetCanvas.height = canvasOculto.height || 300;
+            }
+
+            tCtx.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
+            
+            if (blanco) {
+                tCtx.fillStyle = "#ffffff";
+                tCtx.fillRect(0, 0, targetCanvas.width, targetCanvas.height);
+            }
+
+            if (op !== 'firma' && stampPreview.src) {
+                tCtx.drawImage(stampPreview, 0, 0, targetCanvas.width, targetCanvas.height);
+            }
+
+            if (op !== 'sello') {
+                let escalaBaseInteligente = 1;
+                const dpr = window.devicePixelRatio || 1;
+                const signatureW = canvas.width / dpr;
+                const signatureH = canvas.height / dpr;
+
+                if (op !== 'firma') {
+                    escalaBaseInteligente = (targetCanvas.width * 0.6) / signatureW;
+                }
+
+                const escalaFinal = esc * escalaBaseInteligente;
+                const cw = signatureW * escalaFinal;
+                const ch = signatureH * escalaFinal;
+
+                const maxDesplazamientoX = targetCanvas.width / 2;
+                const maxDesplazamientoY = targetCanvas.height / 2;
+
+                const fx = (op === 'firma') ? 0 : (targetCanvas.width - cw) / 2 + (porcentajeX * maxDesplazamientoX);
+                const fy = (op === 'firma') ? 0 : (targetCanvas.height - ch) / 2 + (porcentajeY * maxDesplazamientoY);
+                
+                tCtx.drawImage(canvas, fx, fy, cw, ch);
+            }
+        }
+
+        function resetearPaso4() {
+            document.getElementById('panelAjustes').style.display = 'block';
+            document.getElementById('liveCanvas').style.display = 'none';
+            document.getElementById('contenedorCropper').style.display = 'none';
+            document.getElementById('btnFinalizarTodo').style.display = 'none';
+            document.getElementById('btnIrARecorte').style.display = 'block';
+            document.getElementById('combinedImage').style.display = 'none';
+            document.getElementById('panelAcciones').style.display = 'none';
+            
+            if (cropper) { cropper.destroy(); cropper = null; }
+            
+            document.getElementById('escalaFirma').value = 1.0;
+            document.getElementById('posX').value = 0;
+            document.getElementById('posY').value = 0;
+        }
+
+        function prepararEdicion() {
+            resetearPaso4();
+            const op = document.getElementById('opcionDocumento').value;
+            
+            if (op === 'sello' || op === 'firma') {
+                document.getElementById('controlesPosicion').style.display = 'none';
+                document.getElementById('tituloPaso4').innerText = "Recortar y Guardar";
+            } else {
+                document.getElementById('controlesPosicion').style.display = 'block';
+                document.getElementById('tituloPaso4').innerText = "Acomodar Firma";
+            }
+
+            document.getElementById('liveCanvas').style.display = 'block';
+            actualizarDibujo();
+        }
+
+        function actualizarDibujo() {
+            if (cropper) return; 
+            const liveCanvas = document.getElementById('liveCanvas');
+            dibujarCombinacion(liveCanvas);
+        }
+
+        function activarRecortador() {
+            const liveCanvas = document.getElementById('liveCanvas');
+            const imgCrop = document.getElementById('imageToCrop');
+            
+            imgCrop.src = liveCanvas.toDataURL('image/png');
+            
+            document.getElementById('panelAjustes').style.display = 'none';
+            liveCanvas.style.display = 'none';
+            document.getElementById('btnIrARecorte').style.display = 'none';
+            
+            document.getElementById('contenedorCropper').style.display = 'block';
+            document.getElementById('btnFinalizarTodo').style.display = 'block';
+
+            if (cropper) cropper.destroy();
+            cropper = new Cropper(imgCrop, {
+                viewMode: 1,
+                autoCropArea: 0.9,
+                background: false,
+                responsive: true,
+                restore: false
+            });
+        }
+
+        function finalizarRecorte() {
+            if (!cropper) return;
+            
+            const blanco = document.getElementById('usarFondoBlanco').checked;
+            const croppedCanvas = cropper.getCroppedCanvas({
+                fillColor: blanco ? '#fff' : null,
+                imageSmoothingQuality: 'high'
+            });
+            
+            if (!croppedCanvas) return alert("Error al generar el documento.");
+
+            urlFinalGenerada = croppedCanvas.toDataURL('image/png');
+            
+            document.getElementById('combinedImage').src = urlFinalGenerada;
+            document.getElementById('combinedImage').style.display = 'block';
+            
+            // --- AUTO-GUARDADO MÁGICO AQUÍ ---
+            const dl = document.getElementById('downloadLink');
+            dl.href = urlFinalGenerada;
+            dl.download = "GL_Ambulancias_FirmaSello.png";
+            dl.click(); // Esto hace que se descargue sola inmediatamente
+            
+            document.getElementById('contenedorCropper').style.display = 'none';
+            document.getElementById('btnFinalizarTodo').style.display = 'none';
+            document.getElementById('tituloPaso4').innerText = "¡Documento Listo!";
+            
+            document.getElementById('panelAcciones').style.display = 'block';
+            
+            cropper.destroy();
+            cropper = null;
+        }
+
+        // --- COMPARTIR NATIVO (Web Share API) ---
+        async function compartirDirectamente() {
+            if (!urlFinalGenerada) return;
+            
+            try {
+                const res = await fetch(urlFinalGenerada);
+                const blob = await res.blob();
+                const file = new File([blob], "GL_FirmaSello.png", { type: blob.type });
+
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        title: 'Documento de Firma y Sello',
+                        text: 'Adjunto el documento de mi firma y sello.',
+                        files: [file]
+                    });
+                } else {
+                    alert("Tu navegador no soporta auto-adjuntar. Sin embargo, la imagen ya se guardó automáticamente en tu galería para que la envíes manualmente.");
+                }
+            } catch (err) {
+                console.error("Error al compartir:", err);
+            }
+        }
+
+        function softResetApp() {
+            clearSignature();
+            modoFirmaActual = 'dibujar';
+            document.getElementById('controlesSubirFirma').style.display = 'none';
+            document.getElementById('firmaInput').value = '';
+            document.getElementById('toleranciaFirma').value = '150';
+            document.getElementById('ajustesFirmaSubida').style.display = 'none';
+
+            clearSello();
+            modoSelloActual = 'camera';
+            document.getElementById('toleranciaSello').value = '150';
+
+            resetearPaso4();
+            document.getElementById('usarFondoBlanco').checked = true;
+
+            pasoActual = 1;
+            actualizarVistaPaso();
+            document.getElementById('tituloPaso4').innerText = "Ajustes Finales";
+        }
+
+        setModoSello('camera');
+        initCanvas();
+
     </script>
 </body>
 </html>
